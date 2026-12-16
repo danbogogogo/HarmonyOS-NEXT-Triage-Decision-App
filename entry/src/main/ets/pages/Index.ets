@@ -20,6 +20,7 @@ import {
   levelLabel,
   preserveDecisionStatuses,
   ResultFilter,
+  resultRenderKey,
   statusLabel
 } from '../core/DecisionStore';
 import {
@@ -1015,7 +1016,7 @@ struct Index {
             ForEach(this.filteredResults(), (result: TriageResult) => {
               this.ResultCard(result)
             }, (result: TriageResult) => {
-              return `${result.messageId}|${result.level}|${result.status}|${result.triggerReason}|${result.summary}`;
+              return resultRenderKey(result);
             })
           }
         }
@@ -1065,7 +1066,7 @@ struct Index {
             ForEach(this.l2Results(), (result: TriageResult) => {
               this.PendingCard(result)
             }, (result: TriageResult) => {
-              return `${result.messageId}|${result.status}|${result.triggerReason}|${result.summary}`;
+              return resultRenderKey(result);
             })
           }
         }
@@ -1352,7 +1353,7 @@ struct Index {
             ForEach(this.results, (result: TriageResult) => {
               this.HistoryRow(result)
             }, (result: TriageResult) => {
-              return `${result.messageId}|${result.level}|${result.status}|${result.triggerReason}|${result.summary}`;
+              return resultRenderKey(result);
             })
           }
         }

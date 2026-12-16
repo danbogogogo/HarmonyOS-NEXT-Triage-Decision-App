@@ -45,7 +45,8 @@ runTest('real DevEco emulator screenshots are archived', () => {
     'docs/screenshots/01-notification-permission.png',
     'docs/screenshots/02-triage-home.png',
     'docs/screenshots/03-pending-center.png',
-    'docs/screenshots/04-service-card-home.png'
+    'docs/screenshots/04-service-card-home.png',
+    'docs/screenshots/05-live-llm-suggestions.png'
   ]) {
     const full = path.join(root, file);
     assert.equal(fs.existsSync(full), true, `${file} is missing`);

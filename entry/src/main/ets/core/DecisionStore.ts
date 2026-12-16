@@ -82,3 +82,16 @@ export function statusLabel(status: DecisionStatus): string {
   }
   return '已处理';
 }
+
+export function resultRenderKey(result: TriageResult): string {
+  return [
+    result.messageId,
+    result.level,
+    result.status,
+    result.triggerReason,
+    result.summary,
+    result.conflictSummary,
+    result.suggestions.join('~'),
+    result.evidenceMessageIds.join('~')
+  ].join('|');
+}

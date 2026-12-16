@@ -203,6 +203,21 @@ runTest('changed L2 reason resets the decision to pending while preserving other
   assert.equal(preserved.find((item) => item.messageId === 'msg_013').status, 'pending');
 });
 
+runTest('render keys change when LLM suggestions or summaries change', () => {
+  const base = baselineBatch.results.find((item) => item.messageId === 'msg_016');
+  const withSuggestion = {
+    ...base,
+    suggestions: ['建议尽快提交报名表', ...base.suggestions]
+  };
+  const changedSummary = {
+    ...base,
+    summary: `${base.summary}（模型增强）`
+  };
+  assert.equal(store.resultRenderKey(base), store.resultRenderKey({ ...base }));
+  assert.notEqual(store.resultRenderKey(base), store.resultRenderKey(withSuggestion));
+  assert.notEqual(store.resultRenderKey(base), store.resultRenderKey(changedSummary));
+});
+
 const failed = testResults.filter((result) => !result.passed);
 console.log(`\nP2 state/import tests: ${testResults.length - failed.length}/${testResults.length} passed`);
 if (failed.length > 0) {
