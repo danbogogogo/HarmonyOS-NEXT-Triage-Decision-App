@@ -160,7 +160,7 @@ struct Index {
     }
   }
 
-  private async persistCurrentState(): Promise<void> {
+  private async persistCurrentState(successMessage: string = '本地状态已保存'): Promise<void> {
     try {
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const state: PersistedState = {
@@ -172,7 +172,7 @@ struct Index {
         llmModel: this.llmModel
       };
       const saved = await AppStateStore.save(context, state);
-      this.storageStatus = saved ? '本地状态已保存' : '本地存储失败，本次会话数据仍可使用';
+      this.storageStatus = saved ? successMessage : '本地存储失败，本次会话数据仍可使用';
     } catch (error) {
       this.storageStatus = '本地存储失败，本次会话数据仍可使用';
     }
@@ -342,8 +342,7 @@ struct Index {
   }
 
   private saveModelConfig(): void {
-    this.persistCurrentState();
-    this.storageStatus = '模型端点和模型名已保存，API Key 仅保留在当前运行内存';
+    this.persistCurrentState('模型端点和模型名已保存，API Key 仅保留在当前运行内存');
   }
 
   private saveRules(): void {

@@ -10,6 +10,7 @@
     "test:p2": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs && node tests/p2-state-import.test.cjs",
     "test:p3": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs && node tests/p2-state-import.test.cjs && node tests/p3-agent-core.test.cjs",
     "test:p4": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs && node tests/p2-state-import.test.cjs && node tests/p3-agent-core.test.cjs && node tests/p4-system-payloads.test.cjs",
-    "test:p5": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs && node tests/p2-state-import.test.cjs && node tests/p3-agent-core.test.cjs && node tests/p4-system-payloads.test.cjs && node tests/p5-persistence.test.cjs"
+    "test:p5": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs && node tests/p2-state-import.test.cjs && node tests/p3-agent-core.test.cjs && node tests/p4-system-payloads.test.cjs && node tests/p5-persistence.test.cjs",
+    "test:p6": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs && node tests/p2-state-import.test.cjs && node tests/p3-agent-core.test.cjs && node tests/p4-system-payloads.test.cjs && node tests/p5-persistence.test.cjs && node tests/p6-delivery-structure.test.cjs"
   }
 }
