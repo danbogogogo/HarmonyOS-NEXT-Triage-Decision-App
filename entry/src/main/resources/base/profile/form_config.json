@@ -11,7 +11,7 @@
         "autoDesignWidth": true
       },
       "colorMode": "auto",
-      "isDynamic": true,
+      "isDynamic": false,
       "isDefault": true,
       "updateEnabled": true,
       "scheduledUpdateTime": "10:30",

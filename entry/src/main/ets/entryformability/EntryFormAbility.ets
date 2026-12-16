@@ -3,8 +3,15 @@ import { preferences } from '@kit.ArkData';
 import {
   formBindingData,
   FormExtensionAbility,
-  formInfo
+  formInfo,
+  formProvider
 } from '@kit.FormKit';
+import { TriageResult } from '../core/Models';
+import {
+  APP_STATE_RESULTS_KEY,
+  APP_STATE_STORE_NAME
+} from '../core/PersistenceCodec';
+import { buildSystemPayload } from '../core/SystemPayloads';
 import {
   addFormId,
   FORM_IDS_KEY,
@@ -28,7 +35,7 @@ export default class EntryFormAbility extends FormExtensionAbility {
   onAddForm(want: Want): formBindingData.FormBindingData {
     const rawFormId = want.parameters ? want.parameters[formInfo.FormParam.IDENTITY_KEY] : undefined;
     if (typeof rawFormId === 'string' && rawFormId.length > 0) {
-      this.rememberFormId(rawFormId);
+      this.initializeCard(rawFormId);
     }
     return formBindingData.createFormBindingData(DEFAULT_CARD_DATA);
   }
@@ -50,13 +57,24 @@ export default class EntryFormAbility extends FormExtensionAbility {
     return formInfo.FormState.READY;
   }
 
-  private async rememberFormId(formId: string): Promise<void> {
+  private async initializeCard(formId: string): Promise<void> {
     try {
       const store = await preferences.getPreferences(this.context, FORM_STORE_NAME);
       const rawValue = await store.get(FORM_IDS_KEY, '[]');
       const raw = typeof rawValue === 'string' ? rawValue : '[]';
       await store.put(FORM_IDS_KEY, addFormId(raw, formId));
       await store.flush();
+      const appStore = await preferences.getPreferences(this.context, APP_STATE_STORE_NAME);
+      const resultsValue = await appStore.get(APP_STATE_RESULTS_KEY, '[]');
+      const resultsJson = typeof resultsValue === 'string' ? resultsValue : '[]';
+      const parsed: Object | null = JSON.parse(resultsJson) as Object | null;
+      if (Array.isArray(parsed)) {
+        const payload = buildSystemPayload(parsed as TriageResult[]);
+        await formProvider.updateForm(
+          formId,
+          formBindingData.createFormBindingData(payload.card)
+        );
+      }
     } catch (error) {
       // Card creation still succeeds even if metadata persistence fails.
     }

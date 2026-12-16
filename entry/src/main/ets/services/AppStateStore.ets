@@ -2,6 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { RuleConfig } from '../core/Models';
 import {
+  APP_STATE_RESULTS_KEY,
+  APP_STATE_STORE_NAME,
   buildPersistedSnapshot,
   parsePersistedSnapshot,
   PersistedLoadResult,
@@ -9,11 +11,9 @@ import {
   PersistedState
 } from '../core/PersistenceCodec';
 
-const STORE_NAME = 'triage_agent_state';
 const KEY_HAS_DATA = 'hasData';
 const KEY_RULES = 'rulesJson';
 const KEY_MESSAGES = 'messagesJson';
-const KEY_RESULTS = 'resultsJson';
 const KEY_REFERENCE_TIME = 'referenceTime';
 const KEY_LLM_ENDPOINT = 'llmEndpoint';
 const KEY_LLM_MODEL = 'llmModel';
@@ -45,11 +45,11 @@ function emptySnapshot(): PersistedSnapshot {
 export class AppStateStore {
   static async save(context: common.UIAbilityContext, state: PersistedState): Promise<boolean> {
     try {
-      const store = await preferences.getPreferences(context, STORE_NAME);
+      const store = await preferences.getPreferences(context, APP_STATE_STORE_NAME);
       const snapshot = buildPersistedSnapshot(state);
       await store.put(KEY_RULES, snapshot.rulesJson);
       await store.put(KEY_MESSAGES, snapshot.messagesJson);
-      await store.put(KEY_RESULTS, snapshot.resultsJson);
+      await store.put(APP_STATE_RESULTS_KEY, snapshot.resultsJson);
       await store.put(KEY_REFERENCE_TIME, snapshot.referenceTime);
       await store.put(KEY_LLM_ENDPOINT, snapshot.llmEndpoint);
       await store.put(KEY_LLM_MODEL, snapshot.llmModel);
@@ -66,7 +66,7 @@ export class AppStateStore {
     fallbackRules: RuleConfig
   ): Promise<PersistedLoadResult> {
     try {
-      const store = await preferences.getPreferences(context, STORE_NAME);
+      const store = await preferences.getPreferences(context, APP_STATE_STORE_NAME);
       const hasData = await readString(store, KEY_HAS_DATA, '0');
       if (hasData !== '1') {
         return parsePersistedSnapshot(emptySnapshot(), fallbackRules);
@@ -74,7 +74,7 @@ export class AppStateStore {
       const snapshot: PersistedSnapshot = {
         rulesJson: await readString(store, KEY_RULES, ''),
         messagesJson: await readString(store, KEY_MESSAGES, ''),
-        resultsJson: await readString(store, KEY_RESULTS, ''),
+        resultsJson: await readString(store, APP_STATE_RESULTS_KEY, ''),
         referenceTime: await readString(store, KEY_REFERENCE_TIME, ''),
         llmEndpoint: await readString(store, KEY_LLM_ENDPOINT, ''),
         llmModel: await readString(store, KEY_LLM_MODEL, '')

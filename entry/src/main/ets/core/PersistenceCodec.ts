@@ -7,6 +7,9 @@ import {
 } from './Models';
 import { validateMessageList } from './ContractValidator';
 
+export const APP_STATE_STORE_NAME = 'triage_agent_state';
+export const APP_STATE_RESULTS_KEY = 'resultsJson';
+
 export interface PersistedState {
   rules: RuleConfig;
   messages: RawMessage[];
