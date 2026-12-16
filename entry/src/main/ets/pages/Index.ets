@@ -26,6 +26,13 @@ import {
   RuleDraft,
   validateRuleDraft
 } from '../core/RulesCodec';
+import {
+  AgentRunResult,
+  AgentTraceStep,
+  LlmConfig,
+  runAgentTriage
+} from '../core/AgentCore';
+import { OpenAiCompatibleClient } from '../services/LlmHttpClient';
 
 const COLOR_PRIMARY = '#175CD3';
 const COLOR_TEXT = '#101828';
@@ -63,6 +70,14 @@ struct Index {
   @State decisionDraft: string = '';
   @State noiseDraft: string = '';
   @State summaryDraft: string = '';
+  @State agentCommand: string = '按严格模式分诊，把时间变更和需要我拍板的事项列出来';
+  @State llmEndpoint: string = 'https://api.deepseek.com/chat/completions';
+  @State llmModel: string = 'deepseek-chat';
+  @State llmApiKey: string = '';
+  @State agentTrace: AgentTraceStep[] = [];
+  @State clarificationQuestion: string = '';
+  @State agentWarning: string = '';
+  @State isAgentRunning: boolean = false;
 
   aboutToAppear(): void {
     this.syncRuleDrafts(this.rules);
@@ -114,7 +129,53 @@ struct Index {
     this.results = batch.results;
     this.summary = batch.summary;
     this.modeText = mode === 'agent' ? 'Agent 模式' : '本地规则模式';
+    if (mode === 'local_fallback') {
+      this.agentTrace = [];
+      this.clarificationQuestion = '';
+      this.agentWarning = '';
+    }
     this.statusMessage = `分诊完成：L2 ${batch.summary.l2} 条，待决策 ${batch.summary.pending} 条`;
+  }
+
+  private async runAgentAction(): Promise<void> {
+    if (this.messages.length === 0) {
+      this.statusMessage = '请先加载样例或导入消息';
+      return;
+    }
+    this.isAgentRunning = true;
+    this.modeText = 'Agent 运行中';
+    this.statusMessage = '正在调用 LLM 并执行本地工具...';
+    const config: LlmConfig = {
+      endpoint: this.llmEndpoint.trim(),
+      apiKey: this.llmApiKey.trim(),
+      model: this.llmModel.trim(),
+      timeoutMs: 20000
+    };
+    const result: AgentRunResult = await runAgentTriage(
+      this.agentCommand,
+      this.messages,
+      this.rules,
+      this.referenceTime,
+      config,
+      new OpenAiCompatibleClient()
+    );
+    this.results = result.batch.results;
+    this.summary = result.batch.summary;
+    this.agentTrace = result.trace;
+    this.clarificationQuestion = result.clarificationQuestion;
+    this.agentWarning = result.warning;
+    if (result.batch.mode === 'agent') {
+      this.modeText = 'Agent 模式';
+      this.statusMessage = `Agent 分诊完成：L2 ${result.batch.summary.l2} 条，待决策 ${result.batch.summary.pending} 条`;
+    } else {
+      this.modeText = '本地降级模式';
+      this.statusMessage = `已切换本地规则：${result.warning}`;
+    }
+    this.isAgentRunning = false;
+  }
+
+  private runLocalTriageAction(): void {
+    this.runTriage('local_fallback');
   }
 
   private handlePasteImport(): void {
@@ -551,6 +612,90 @@ struct Index {
           .borderRadius(14)
           .border({ width: 1, color: '#F9DBAF' })
 
+          Column({ space: 8 }) {
+            Text('Agent 自然语言指令')
+              .fontSize(15)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(COLOR_TEXT)
+              .width('100%')
+            TextArea({
+              placeholder: '例如：按严格模式分诊，把时间变更和需要我拍板的事项列出来',
+              text: this.agentCommand
+            })
+              .height(70)
+              .fontSize(13)
+              .onChange((value: string) => {
+                this.agentCommand = value;
+              })
+            Row({ space: 8 }) {
+              Button(this.isAgentRunning ? 'Agent 运行中...' : '调用 Agent 分诊')
+                .fontSize(13)
+                .layoutWeight(1)
+                .enabled(!this.isAgentRunning)
+                .onClick(() => {
+                  this.runAgentAction();
+                })
+              Button('本地规则分诊')
+                .fontSize(13)
+                .backgroundColor('#E4E7EC')
+                .fontColor('#344054')
+                .onClick(() => {
+                  this.runLocalTriageAction();
+                })
+            }
+            .width('100%')
+            if (this.agentWarning.length > 0) {
+              Text(`提示：${this.agentWarning}`)
+                .fontSize(12)
+                .fontColor(COLOR_L2)
+                .width('100%')
+            }
+            if (this.clarificationQuestion.length > 0) {
+              Text(`Agent 追问：${this.clarificationQuestion}`)
+                .fontSize(12)
+                .fontColor('#B54708')
+                .width('100%')
+            }
+          }
+          .width('100%')
+          .padding(14)
+          .backgroundColor(COLOR_CARD)
+          .borderRadius(14)
+          .border({ width: 1, color: COLOR_BORDER })
+
+          if (this.agentTrace.length > 0) {
+            Column({ space: 6 }) {
+              Text('Agent 执行轨迹')
+                .fontSize(15)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(COLOR_TEXT)
+                .width('100%')
+              ForEach(this.agentTrace, (step: AgentTraceStep) => {
+                Row({ space: 8 }) {
+                  Text(step.name)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(step.status === 'blocked' ? COLOR_L2 : COLOR_TEXT)
+                    .width(112)
+                  Text(step.status === 'ok' ? '完成' : step.status === 'blocked' ? '已拦截' : '跳过')
+                    .fontSize(11)
+                    .fontColor(step.status === 'blocked' ? COLOR_L2 : COLOR_L1)
+                    .width(48)
+                  Text(step.detail)
+                    .fontSize(11)
+                    .fontColor(COLOR_MUTED)
+                    .layoutWeight(1)
+                }
+                .width('100%')
+              }, (step: AgentTraceStep) => step.name)
+            }
+            .width('100%')
+            .padding(14)
+            .backgroundColor('#F8FAFC')
+            .borderRadius(14)
+            .border({ width: 1, color: COLOR_BORDER })
+          }
+
           Row({ space: 8 }) {
             Button(this.isLoading ? '加载中...' : '加载内置样例')
               .fontSize(13)
@@ -768,6 +913,42 @@ struct Index {
               .onChange((value: string) => {
                 this.thresholdDraft = value;
               })
+          }
+          .width('100%')
+          .padding(14)
+          .backgroundColor(COLOR_CARD)
+          .borderRadius(14)
+
+          Column({ space: 8 }) {
+            Text('LLM 配置（OpenAI 兼容）')
+              .fontSize(15)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(COLOR_TEXT)
+              .width('100%')
+            Text('Endpoint 必须是 HTTPS 地址')
+              .fontSize(11)
+              .fontColor(COLOR_MUTED)
+              .width('100%')
+            TextInput({ placeholder: 'https://api.example.com/v1/chat/completions', text: this.llmEndpoint })
+              .fontSize(12)
+              .onChange((value: string) => {
+                this.llmEndpoint = value;
+              })
+            TextInput({ placeholder: '模型名称，例如 deepseek-chat', text: this.llmModel })
+              .fontSize(12)
+              .onChange((value: string) => {
+                this.llmModel = value;
+              })
+            TextInput({ placeholder: 'API Key（仅保留在当前运行内存）', text: this.llmApiKey })
+              .type(InputType.Password)
+              .fontSize(12)
+              .onChange((value: string) => {
+                this.llmApiKey = value;
+              })
+            Text('不填写 API Key 时，调用 Agent 会自动降级到本地规则。API Key 不写入日志和源码。')
+              .fontSize(11)
+              .fontColor(COLOR_MUTED)
+              .width('100%')
           }
           .width('100%')
           .padding(14)
