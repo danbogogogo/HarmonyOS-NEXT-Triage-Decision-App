@@ -6,6 +6,7 @@
   "scripts": {
     "build:test-core": "node \"D:/deveco studio/tools/ohpm/node_modules/typescript/lib/tsc.js\" -p tsconfig.test.json",
     "test:p0": "npm run build:test-core && node tests/p0-data-contract.test.cjs",
-    "test:p1": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs"
+    "test:p1": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs",
+    "test:p2": "npm run build:test-core && node tests/p0-data-contract.test.cjs && node tests/p1-rule-engine.test.cjs && node tests/p2-state-import.test.cjs"
   }
 }

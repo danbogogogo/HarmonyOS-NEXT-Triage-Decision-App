@@ -46,9 +46,27 @@ export function validateSampleBatch(input: unknown): ValidationResult {
   if (batch.messages.length < 15 || batch.messages.length > 20) {
     errors.push(`messages length must be between 15 and 20, got ${batch.messages.length}`);
   }
+  errors.push(...validateMessageList(batch.messages, 1, 200).errors.filter((error: string) => {
+    return !error.includes('messages length must be between');
+  }));
 
+  return { valid: errors.length === 0, errors };
+}
+
+export function validateMessageList(
+  messages: RawMessage[],
+  minCount: number = 1,
+  maxCount: number = 200
+): ValidationResult {
+  const errors: string[] = [];
+  if (!Array.isArray(messages)) {
+    return { valid: false, errors: ['messages must be an array'] };
+  }
+  if (messages.length < minCount || messages.length > maxCount) {
+    errors.push(`messages length must be between ${minCount} and ${maxCount}, got ${messages.length}`);
+  }
   const ids = new Set<string>();
-  batch.messages.forEach((message: RawMessage, index: number) => {
+  messages.forEach((message: RawMessage, index: number) => {
     errors.push(...validateRawMessage(message, index));
     if (isNonEmptyString(message.id)) {
       if (ids.has(message.id)) {
@@ -57,7 +75,6 @@ export function validateSampleBatch(input: unknown): ValidationResult {
       ids.add(message.id);
     }
   });
-
   return { valid: errors.length === 0, errors };
 }
 
