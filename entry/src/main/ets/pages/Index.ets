@@ -36,6 +36,11 @@ import { OpenAiCompatibleClient } from '../services/LlmHttpClient';
 import { buildSystemPayload } from '../core/SystemPayloads';
 import { NotificationService, NotificationSyncResult } from '../services/NotificationService';
 import { CardService, CardUpdateResult } from '../services/CardService';
+import { AppStateStore } from '../services/AppStateStore';
+import {
+  PersistedLoadResult,
+  PersistedState
+} from '../core/PersistenceCodec';
 
 const COLOR_PRIMARY = '#175CD3';
 const COLOR_TEXT = '#101828';
@@ -84,6 +89,7 @@ struct Index {
   @State isAgentRunning: boolean = false;
   @State notificationStatus: string = '尚未请求通知权限';
   @State cardStatus: string = '添加服务卡片后自动同步';
+  @State storageStatus: string = '正在读取本地数据...';
 
   aboutToAppear(): void {
     if (this.launchTab === 1) {
@@ -91,13 +97,83 @@ struct Index {
       AppStorage.setOrCreate('launchTab', 0);
     }
     this.syncRuleDrafts(this.rules);
-    this.loadSampleBatch();
+    this.bootstrap();
   }
 
   onPageShow(): void {
     if (this.launchTab === 1) {
       this.activeTab = 1;
       AppStorage.setOrCreate('launchTab', 0);
+    }
+  }
+
+  onPageHide(): void {
+    this.persistCurrentState();
+  }
+
+  private async bootstrap(): Promise<void> {
+    const restored = await this.restorePersistedState();
+    if (!restored) {
+      await this.loadSampleBatch();
+    }
+  }
+
+  private async restorePersistedState(): Promise<boolean> {
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const loaded: PersistedLoadResult = await AppStateStore.load(context, cloneDefaultRules());
+      if (!loaded.ok) {
+        if (loaded.hasData) {
+          this.storageStatus = `本地数据不可用（${loaded.error}），已回退样例`;
+          this.statusMessage = '本地数据损坏，已回退内置样例';
+        } else {
+          this.storageStatus = loaded.error.length > 0 ? loaded.error : '本地存储就绪';
+        }
+        return false;
+      }
+      this.rules = loaded.state.rules;
+      this.syncRuleDrafts(this.rules);
+      this.messages = loaded.state.messages;
+      this.results = loaded.state.results;
+      this.referenceTime = loaded.state.referenceTime;
+      this.summary = buildTriageSummary(this.results);
+      if (loaded.state.llmEndpoint.length > 0) {
+        this.llmEndpoint = loaded.state.llmEndpoint;
+      }
+      if (loaded.state.llmModel.length > 0) {
+        this.llmModel = loaded.state.llmModel;
+      }
+      this.modeText = '本地恢复';
+      this.statusMessage = `已恢复本地数据：${this.messages.length} 条消息，待决策 ${this.summary.pending} 条`;
+      this.storageStatus = '已恢复本地保存的规则、消息与待决策状态';
+      this.notificationStatus = '已恢复上次待决策状态';
+      const payload = buildSystemPayload(this.results);
+      const cardResult: CardUpdateResult = await CardService.updateCard(context, payload.card);
+      this.cardStatus = cardResult.updated > 0
+        ? `服务卡片已同步（${cardResult.updated} 个）`
+        : '添加服务卡片后自动同步';
+      return true;
+    } catch (error) {
+      this.storageStatus = '读取本地存储失败，已回退样例';
+      return false;
+    }
+  }
+
+  private async persistCurrentState(): Promise<void> {
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const state: PersistedState = {
+        rules: this.rules,
+        messages: this.messages,
+        results: this.results,
+        referenceTime: this.referenceTime,
+        llmEndpoint: this.llmEndpoint,
+        llmModel: this.llmModel
+      };
+      const saved = await AppStateStore.save(context, state);
+      this.storageStatus = saved ? '本地状态已保存' : '本地存储失败，本次会话数据仍可使用';
+    } catch (error) {
+      this.storageStatus = '本地存储失败，本次会话数据仍可使用';
     }
   }
 
@@ -153,6 +229,7 @@ struct Index {
     }
     this.statusMessage = `分诊完成：L2 ${batch.summary.l2} 条，待决策 ${batch.summary.pending} 条`;
     this.syncSystemSurfaces();
+    this.persistCurrentState();
   }
 
   private async syncSystemSurfaces(): Promise<void> {
@@ -214,6 +291,7 @@ struct Index {
       this.statusMessage = `已切换本地规则：${result.warning}`;
     }
     this.syncSystemSurfaces();
+    this.persistCurrentState();
     this.isAgentRunning = false;
   }
 
@@ -259,6 +337,12 @@ struct Index {
     this.summary = buildTriageSummary(this.results);
     this.statusMessage = `事项 ${messageId} 已更新为「${statusLabel(status)}」`;
     this.syncSystemSurfaces();
+    this.persistCurrentState();
+  }
+
+  private saveModelConfig(): void {
+    this.persistCurrentState();
+    this.storageStatus = '模型端点和模型名已保存，API Key 仅保留在当前运行内存';
   }
 
   private saveRules(): void {
@@ -665,6 +749,10 @@ struct Index {
               .fontSize(12)
               .fontColor(COLOR_MUTED)
               .width('100%')
+            Text(`本地存储：${this.storageStatus}`)
+              .fontSize(12)
+              .fontColor(COLOR_MUTED)
+              .width('100%')
           }
           .width('100%')
           .padding(12)
@@ -684,6 +772,7 @@ struct Index {
             })
               .height(70)
               .fontSize(13)
+              .maxLength(200)
               .onChange((value: string) => {
                 this.agentCommand = value;
               })
@@ -795,6 +884,7 @@ struct Index {
               })
                 .height(100)
                 .fontSize(13)
+                .maxLength(20000)
                 .onChange((value: string) => {
                   this.inputText = value;
                 })
@@ -833,6 +923,7 @@ struct Index {
               })
                 .height(110)
                 .fontSize(12)
+                .maxLength(50000)
                 .onChange((value: string) => {
                   this.jsonText = value;
                 })
@@ -1006,6 +1097,17 @@ struct Index {
                 this.llmApiKey = value;
               })
             Text('不填写 API Key 时，调用 Agent 会自动降级到本地规则。API Key 不写入日志和源码。')
+              .fontSize(11)
+              .fontColor(COLOR_MUTED)
+              .width('100%')
+            Button('保存模型端点与模型名')
+              .fontSize(13)
+              .backgroundColor('#F2F4F7')
+              .fontColor('#344054')
+              .onClick(() => {
+                this.saveModelConfig();
+              })
+            Text(this.storageStatus)
               .fontSize(11)
               .fontColor(COLOR_MUTED)
               .width('100%')
