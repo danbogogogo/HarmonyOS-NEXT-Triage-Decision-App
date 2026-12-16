@@ -7,7 +7,23 @@ const TAG = 'TriageAgent';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    AppStorage.setOrCreate('launchTab', this.resolveTargetTab(want));
     hilog.info(DOMAIN, TAG, 'Ability onCreate');
+  }
+
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    AppStorage.setOrCreate('launchTab', this.resolveTargetTab(want));
+    hilog.info(DOMAIN, TAG, 'Ability onNewWant');
+  }
+
+  private resolveTargetTab(want: Want): number {
+    if (want.parameters) {
+      const target = want.parameters['targetTab'];
+      if (Number(target) === 1) {
+        return 1;
+      }
+    }
+    return 0;
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {

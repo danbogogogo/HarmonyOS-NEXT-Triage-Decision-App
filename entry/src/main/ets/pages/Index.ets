@@ -33,6 +33,9 @@ import {
   runAgentTriage
 } from '../core/AgentCore';
 import { OpenAiCompatibleClient } from '../services/LlmHttpClient';
+import { buildSystemPayload } from '../core/SystemPayloads';
+import { NotificationService, NotificationSyncResult } from '../services/NotificationService';
+import { CardService, CardUpdateResult } from '../services/CardService';
 
 const COLOR_PRIMARY = '#175CD3';
 const COLOR_TEXT = '#101828';
@@ -48,6 +51,7 @@ const COLOR_L2 = '#B42318';
 @Component
 struct Index {
   @State activeTab: number = 0;
+  @StorageProp('launchTab') launchTab: number = 0;
   @State rules: RuleConfig = cloneDefaultRules();
   @State referenceTime: string = '2026-12-16T09:00:00+08:00';
   @State messages: RawMessage[] = [];
@@ -78,10 +82,23 @@ struct Index {
   @State clarificationQuestion: string = '';
   @State agentWarning: string = '';
   @State isAgentRunning: boolean = false;
+  @State notificationStatus: string = '尚未请求通知权限';
+  @State cardStatus: string = '添加服务卡片后自动同步';
 
   aboutToAppear(): void {
+    if (this.launchTab === 1) {
+      this.activeTab = 1;
+      AppStorage.setOrCreate('launchTab', 0);
+    }
     this.syncRuleDrafts(this.rules);
     this.loadSampleBatch();
+  }
+
+  onPageShow(): void {
+    if (this.launchTab === 1) {
+      this.activeTab = 1;
+      AppStorage.setOrCreate('launchTab', 0);
+    }
   }
 
   private syncRuleDrafts(rules: RuleConfig): void {
@@ -135,6 +152,31 @@ struct Index {
       this.agentWarning = '';
     }
     this.statusMessage = `分诊完成：L2 ${batch.summary.l2} 条，待决策 ${batch.summary.pending} 条`;
+    this.syncSystemSurfaces();
+  }
+
+  private async syncSystemSurfaces(): Promise<void> {
+    const payload = buildSystemPayload(this.results);
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const notificationResult: NotificationSyncResult =
+      await new NotificationService().sync(payload, context);
+    if (notificationResult.status === 'published') {
+      this.notificationStatus = `已发送系统通知（${payload.card.pendingCount} 条待决策）`;
+    } else if (notificationResult.status === 'cancelled') {
+      this.notificationStatus = '待决策已清空，已取消系统通知';
+    } else if (notificationResult.status === 'denied') {
+      this.notificationStatus = '通知权限未开启，已改用应用内提醒';
+    } else {
+      this.notificationStatus = '系统通知暂不可用，应用内提醒仍有效';
+    }
+    const cardResult: CardUpdateResult = await CardService.updateCard(context, payload.card);
+    if (cardResult.updated > 0) {
+      this.cardStatus = `服务卡片已更新（${cardResult.updated} 个）`;
+    } else if (cardResult.total === 0) {
+      this.cardStatus = '添加服务卡片后自动同步';
+    } else {
+      this.cardStatus = '服务卡片更新失败';
+    }
   }
 
   private async runAgentAction(): Promise<void> {
@@ -171,6 +213,7 @@ struct Index {
       this.modeText = '本地降级模式';
       this.statusMessage = `已切换本地规则：${result.warning}`;
     }
+    this.syncSystemSurfaces();
     this.isAgentRunning = false;
   }
 
@@ -215,6 +258,7 @@ struct Index {
     this.results = applyDecision(this.results, messageId, status);
     this.summary = buildTriageSummary(this.results);
     this.statusMessage = `事项 ${messageId} 已更新为「${statusLabel(status)}」`;
+    this.syncSystemSurfaces();
   }
 
   private saveRules(): void {
@@ -611,6 +655,22 @@ struct Index {
           .backgroundColor('#FFF4ED')
           .borderRadius(14)
           .border({ width: 1, color: '#F9DBAF' })
+
+          Column({ space: 4 }) {
+            Text(`系统通知：${this.notificationStatus}`)
+              .fontSize(12)
+              .fontColor(COLOR_MUTED)
+              .width('100%')
+            Text(`服务卡片：${this.cardStatus}`)
+              .fontSize(12)
+              .fontColor(COLOR_MUTED)
+              .width('100%')
+          }
+          .width('100%')
+          .padding(12)
+          .backgroundColor('#F8FAFC')
+          .borderRadius(12)
+          .border({ width: 1, color: COLOR_BORDER })
 
           Column({ space: 8 }) {
             Text('Agent 自然语言指令')

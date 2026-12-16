@@ -11,6 +11,22 @@
     {
       "name": "EntryAbility_label",
       "value": "分级决策提醒助手"
+    },
+    {
+      "name": "EntryFormAbility_label",
+      "value": "待决策服务卡片"
+    },
+    {
+      "name": "EntryFormAbility_desc",
+      "value": "展示待决策数量与最新紧急事项"
+    },
+    {
+      "name": "triage_card_display_name",
+      "value": "待决策摘要"
+    },
+    {
+      "name": "triage_card_desc",
+      "value": "展示待决策数量、最新 L2 事项与触发原因"
     }
   ]
 }
