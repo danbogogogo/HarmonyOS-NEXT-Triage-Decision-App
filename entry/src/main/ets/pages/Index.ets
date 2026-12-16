@@ -18,6 +18,7 @@ import {
   filterResults,
   findMessageById,
   levelLabel,
+  preserveDecisionStatuses,
   ResultFilter,
   statusLabel
 } from '../core/DecisionStore';
@@ -219,15 +220,15 @@ struct Index {
       return;
     }
     const batch = triageMessages(this.messages, this.rules, this.referenceTime, mode);
-    this.results = batch.results;
-    this.summary = batch.summary;
+    this.results = preserveDecisionStatuses(this.results, batch.results);
+    this.summary = buildTriageSummary(this.results);
     this.modeText = mode === 'agent' ? 'Agent 模式' : '本地规则模式';
     if (mode === 'local_fallback') {
       this.agentTrace = [];
       this.clarificationQuestion = '';
       this.agentWarning = '';
     }
-    this.statusMessage = `分诊完成：L2 ${batch.summary.l2} 条，待决策 ${batch.summary.pending} 条`;
+    this.statusMessage = `分诊完成：L2 ${this.summary.l2} 条，待决策 ${this.summary.pending} 条`;
     this.syncSystemSurfaces();
     this.persistCurrentState();
   }
@@ -278,14 +279,14 @@ struct Index {
       config,
       new OpenAiCompatibleClient()
     );
-    this.results = result.batch.results;
-    this.summary = result.batch.summary;
+    this.results = preserveDecisionStatuses(this.results, result.batch.results);
+    this.summary = buildTriageSummary(this.results);
     this.agentTrace = result.trace;
     this.clarificationQuestion = result.clarificationQuestion;
     this.agentWarning = result.warning;
     if (result.batch.mode === 'agent') {
       this.modeText = 'Agent 模式';
-      this.statusMessage = `Agent 分诊完成：L2 ${result.batch.summary.l2} 条，待决策 ${result.batch.summary.pending} 条`;
+      this.statusMessage = `Agent 分诊完成：L2 ${this.summary.l2} 条，待决策 ${this.summary.pending} 条`;
     } else {
       this.modeText = '本地降级模式';
       this.statusMessage = `已切换本地规则：${result.warning}`;
@@ -444,25 +445,6 @@ struct Index {
     .width('100%')
     .height('100%')
     .justifyContent(FlexAlign.Center)
-  }
-
-  @Builder
-  StatCard(label: string, value: number, color: string) {
-    Column({ space: 4 }) {
-      Text(value.toString())
-        .fontSize(24)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(color)
-      Text(label)
-        .fontSize(12)
-        .fontColor(COLOR_MUTED)
-    }
-    .width('48%')
-    .padding(12)
-    .margin({ bottom: 8 })
-    .backgroundColor(COLOR_CARD)
-    .borderRadius(14)
-    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -709,10 +691,69 @@ struct Index {
             .width('100%')
 
           Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-            this.StatCard('消息总数', this.summary.total, COLOR_PRIMARY)
-            this.StatCard('L0 静默归档', this.summary.l0, COLOR_L0)
-            this.StatCard('L1 自动归纳', this.summary.l1, COLOR_L1)
-            this.StatCard('L2 紧急/需拍板', this.summary.l2, COLOR_L2)
+            Column({ space: 4 }) {
+              Text(this.summary.total.toString())
+                .fontSize(24)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(COLOR_PRIMARY)
+              Text('消息总数')
+                .fontSize(12)
+                .fontColor(COLOR_MUTED)
+            }
+            .width('48%')
+            .padding(12)
+            .margin({ bottom: 8 })
+            .backgroundColor(COLOR_CARD)
+            .borderRadius(14)
+            .alignItems(HorizontalAlign.Start)
+
+            Column({ space: 4 }) {
+              Text(this.summary.l0.toString())
+                .fontSize(24)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(COLOR_L0)
+              Text('L0 静默归档')
+                .fontSize(12)
+                .fontColor(COLOR_MUTED)
+            }
+            .width('48%')
+            .padding(12)
+            .margin({ bottom: 8 })
+            .backgroundColor(COLOR_CARD)
+            .borderRadius(14)
+            .alignItems(HorizontalAlign.Start)
+
+            Column({ space: 4 }) {
+              Text(this.summary.l1.toString())
+                .fontSize(24)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(COLOR_L1)
+              Text('L1 自动归纳')
+                .fontSize(12)
+                .fontColor(COLOR_MUTED)
+            }
+            .width('48%')
+            .padding(12)
+            .margin({ bottom: 8 })
+            .backgroundColor(COLOR_CARD)
+            .borderRadius(14)
+            .alignItems(HorizontalAlign.Start)
+
+            Column({ space: 4 }) {
+              Text(this.summary.l2.toString())
+                .fontSize(24)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(COLOR_L2)
+              Text('L2 紧急/需拍板')
+                .fontSize(12)
+                .fontColor(COLOR_MUTED)
+            }
+            .width('48%')
+            .padding(12)
+            .margin({ bottom: 8 })
+            .backgroundColor(COLOR_CARD)
+            .borderRadius(14)
+            .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
 
@@ -974,7 +1015,9 @@ struct Index {
           } else {
             ForEach(this.filteredResults(), (result: TriageResult) => {
               this.ResultCard(result)
-            }, (result: TriageResult) => result.messageId)
+            }, (result: TriageResult) => {
+              return `${result.messageId}|${result.level}|${result.status}|${result.triggerReason}|${result.summary}`;
+            })
           }
         }
         .width('100%')
@@ -1022,7 +1065,9 @@ struct Index {
           } else {
             ForEach(this.l2Results(), (result: TriageResult) => {
               this.PendingCard(result)
-            }, (result: TriageResult) => result.messageId)
+            }, (result: TriageResult) => {
+              return `${result.messageId}|${result.status}|${result.triggerReason}|${result.summary}`;
+            })
           }
         }
         .width('100%')
@@ -1307,7 +1352,9 @@ struct Index {
           } else {
             ForEach(this.results, (result: TriageResult) => {
               this.HistoryRow(result)
-            }, (result: TriageResult) => result.messageId)
+            }, (result: TriageResult) => {
+              return `${result.messageId}|${result.level}|${result.status}|${result.triggerReason}|${result.summary}`;
+            })
           }
         }
         .width('100%')

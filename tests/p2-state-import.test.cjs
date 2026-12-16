@@ -179,6 +179,30 @@ runTest('saved rule changes actually affect subsequent triage', () => {
   assert.equal(after.results[0].level, 'L2');
 });
 
+runTest('re-triage preserves user decisions when the same L2 reason is unchanged', () => {
+  const adopted = store.applyDecision(baselineBatch.results, 'msg_013', 'adopted');
+  const nextBatch = engine.triageMessages(sample.messages, baselineRules, sample.referenceTime);
+  const preserved = store.preserveDecisionStatuses(adopted, nextBatch.results);
+  assert.equal(preserved.find((item) => item.messageId === 'msg_013').status, 'adopted');
+  assert.equal(
+    engine.buildTriageSummary(preserved).pending,
+    baselineBatch.summary.pending - 1
+  );
+});
+
+runTest('changed L2 reason resets the decision to pending while preserving other items', () => {
+  const adopted = store.applyDecision(baselineBatch.results, 'msg_013', 'adopted');
+  const nextBatch = engine.triageMessages(sample.messages, baselineRules, sample.referenceTime);
+  const changed = nextBatch.results.map((item) => {
+    if (item.messageId === 'msg_013') {
+      return { ...item, triggerReason: `${item.triggerReason}；规则发生变化` };
+    }
+    return { ...item };
+  });
+  const preserved = store.preserveDecisionStatuses(adopted, changed);
+  assert.equal(preserved.find((item) => item.messageId === 'msg_013').status, 'pending');
+});
+
 const failed = testResults.filter((result) => !result.passed);
 console.log(`\nP2 state/import tests: ${testResults.length - failed.length}/${testResults.length} passed`);
 if (failed.length > 0) {

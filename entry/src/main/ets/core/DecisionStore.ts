@@ -31,6 +31,31 @@ export function applyDecision(
   });
 }
 
+export function preserveDecisionStatuses(
+  previousResults: TriageResult[],
+  nextResults: TriageResult[]
+): TriageResult[] {
+  const previousById = new Map<string, TriageResult>();
+  for (const result of previousResults) {
+    previousById.set(result.messageId, result);
+  }
+  return nextResults.map((next: TriageResult) => {
+    const previous = previousById.get(next.messageId);
+    if (previous &&
+      previous.level === 'L2' &&
+      next.level === 'L2' &&
+      previous.status !== 'pending' &&
+      previous.triggerReason === next.triggerReason &&
+      previous.conflictSummary === next.conflictSummary) {
+      return {
+        ...next,
+        status: previous.status
+      };
+    }
+    return { ...next };
+  });
+}
+
 export function findMessageById(messages: RawMessage[], messageId: string): RawMessage | undefined {
   return messages.find((message: RawMessage) => message.id === messageId);
 }
