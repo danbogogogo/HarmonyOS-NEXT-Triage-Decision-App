@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Triage Agent entry module",
+  "main": "",
+  "author": "course-project",
+  "license": "MIT",
+  "dependencies": {}
+}

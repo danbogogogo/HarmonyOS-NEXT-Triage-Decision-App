@@ -1,0 +1,25 @@
+# HarmonyOS / DevEco build output
+.hvigor/
+.idea/
+build/
+entry/build/
+entry/.preview/
+local.properties
+*.hap
+*.app
+*.har
+*.hsp
+
+# Test and tool caches
+.codex/
+.test-dist/
+.uv-cache/
+.tavily/
+node_modules/
+
+# Signing material and secrets
+*.p12
+*.cer
+*.p7b
+.env
+.env.*

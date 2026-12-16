@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "分级决策提醒助手主模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "消息分诊、待决策中心与系统提醒"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "分级决策提醒助手"
+    }
+  ]
+}

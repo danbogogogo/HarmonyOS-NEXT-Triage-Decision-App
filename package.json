@@ -1,0 +1,10 @@
+{
+  "name": "triage-agent-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Node-based verification tasks for the HarmonyOS Triage Agent project",
+  "scripts": {
+    "build:test-core": "node \"D:/deveco studio/tools/ohpm/node_modules/typescript/lib/tsc.js\" -p tsconfig.test.json",
+    "test:p0": "npm run build:test-core && node tests/p0-data-contract.test.cjs"
+  }
+}
